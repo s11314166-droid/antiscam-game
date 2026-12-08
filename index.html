@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>反詐逆向工程：機房話術模擬器 | 165 公益反詐互動體驗</title>
+<style>
+  :root {
+    --bg-dark: #0b0f19;
+    --panel-bg: #131a2a;
+    --border-glow: #00f0ff;
+    --danger: #ff2a5f;
+    --success: #00e676;
+    --warning: #ffb300;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; }
+  body {
+    background: radial-gradient(circle at top, #182238 0%, var(--bg-dark) 80%);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+  }
+  .header {
+    width: 100%;
+    max-width: 1050px;
+    background: var(--panel-bg);
+    border: 1px solid rgba(0, 240, 255, 0.3);
+    border-radius: 12px;
+    padding: 14px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 0 20px rgba(0, 240, 255, 0.1);
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .title-area h1 { font-size: 1.3rem; color: var(--border-glow); letter-spacing: 1px; }
+  .title-area p { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+  .stats-bar { display: flex; gap: 18px; align-items: center; }
+  .stat-box {
+    background: rgba(0,0,0,0.4);
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: 1px solid #2a3652;
+    text-align: center;
+  }
+  .stat-label { font-size: 0.72rem; color: var(--text-muted); }
+  .stat-val { font-size: 1.05rem; font-weight: bold; color: var(--warning); }
+  .stat-val.safe { color: var(--success); }
+
+  .main-container {
+    width: 100%;
+    max-width: 1050px;
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    gap: 16px;
+    flex: 1;
+  }
+  @media (max-width: 820px) { .main-container { grid-template-columns: 1fr; } }
+
+  /* 左側 NPC 目標清單 */
+  .npc-list-panel {
+    background: var(--panel-bg);
+    border: 1px solid #26334d;
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 76vh;
+    overflow-y: auto;
+  }
+  .panel-title { font-size: 0.95rem; color: var(--border-glow); border-bottom: 1px solid #26334d; padding-bottom: 8px; margin-bottom: 4px; }
+  .npc-card {
+    background: #1a2336;
+    border: 1px solid #2d3b59;
+    border-radius: 10px;
+    padding: 10px 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: relative;
+  }
+  .npc-card:hover { border-color: var(--border-glow); transform: translateX(3px); }
+  .npc-card.active { border-color: var(--border-glow); background: rgba(0, 240, 255, 0.1); }
+  .npc-card.boss { border-color: #a855f7; background: linear-gradient(135deg, #1f1635 0%, #131a2a 100%); }
+  .npc-avatar {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: #283552; display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem; flex-shrink: 0;
+  }
+  .npc-info h4 { font-size: 0.92rem; color: #fff; }
+  .npc-info p { font-size: 0.76rem; color: var(--text-muted); margin-top: 2px; }
+  .badge {
+    position: absolute; top: 8px; right: 8px; font-size: 0.68rem;
+    padding: 2px 6px; border-radius: 4px; font-weight: bold;
+  }
+  .badge.done { background: rgba(0, 230, 118, 0.2); color: var(--success); }
+  .badge.boss-tag { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; }
+
+  /* 右側機房操作終端 */
+  .terminal-panel {
+    background: var(--panel-bg);
+    border: 1px solid #26334d;
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 76vh;
+  }
+  .target-dossier {
+    background: rgba(0,0,0,0.35);
+    border-left: 4px solid var(--border-glow);
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .dossier-text h3 { font-size: 1.05rem; color: #fff; }
+  .dossier-text p { font-size: 0.82rem; color: #cbd5e1; margin-top: 4px; }
+  .weakness-tag {
+    background: rgba(255, 42, 95, 0.18);
+    border: 1px solid var(--danger);
+    color: #ff80a0;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.78rem;
+  }
+
+  .chat-box {
+    flex: 1;
+    background: #090d16;
+    border: 1px solid #1e293b;
+    border-radius: 10px;
+    padding: 14px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-height: 360px;
+    margin-bottom: 14px;
+  }
+  .msg { max-width: 82%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.5; animation: fadeIn 0.3s ease; }
+  .msg.npc { background: #1e293b; color: #f1f5f9; align-self: flex-start; border-bottom-left-radius: 2px; }
+  .msg.scammer { background: linear-gradient(135deg, #0284c7, #0369a1); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+  .msg.system { background: rgba(255, 179, 0, 0.12); border: 1px solid rgba(255, 179, 0, 0.4); color: #fde68a; align-self: center; text-align: center; font-size: 0.82rem; max-width: 95%; }
+  .msg.alert-red { background: rgba(255, 42, 95, 0.2); border: 1px solid var(--danger); color: #fecdd3; align-self: center; text-align: center; font-weight: bold; max-width: 95%; }
+
+  .choices-area { display: flex; flex-direction: column; gap: 8px; }
+  .choice-btn {
+    background: #1c263b;
+    border: 1px solid #334155;
+    color: #f8fafc;
+    padding: 11px 15px;
+    border-radius: 8px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 0.88rem;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+  .choice-btn:hover { background: #263552; border-color: var(--border-glow); }
+  .choice-btn span.tactic {
+    display: inline-block; background: rgba(0, 240, 255, 0.15); color: var(--border-glow);
+    font-size: 0.75rem; padding: 1px 6px; border-radius: 4px; margin-right: 6px; font-weight: bold;
+  }
+
+  /* 165 防詐解剖彈窗 */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.82);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999;
+  }
+  .modal-card {
+    background: #131a2a; border: 2px solid var(--border-glow); border-radius: 14px;
+    max-width: 560px; width: 100%; padding: 24px; box-shadow: 0 0 35px rgba(0, 240, 255, 0.25);
+  }
+  .modal-card.boss-modal { border-color: var(--danger); box-shadow: 0 0 40px rgba(255, 42, 95, 0.4); }
+  .modal-header { font-size: 1.2rem; font-weight: bold; margin-bottom: 12px; color: var(--border-glow); }
+  .modal-body { font-size: 0.92rem; line-height: 1.65; color: #e2e8f0; margin-bottom: 18px; }
+  .modal-tip { background: rgba(0, 230, 118, 0.12); border-left: 4px solid var(--success); padding: 10px 12px; border-radius: 6px; margin-top: 12px; color: #a7f3d0; font-size: 0.86rem; }
+  .next-btn {
+    width: 100%; padding: 12px; background: var(--border-glow); color: #090d16;
+    border: none; border-radius: 8px; font-weight: bold; font-size: 0.95rem; cursor: pointer;
+  }
+  .next-btn:hover { opacity: 0.9; }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="title-area">
+    <h1>🛡️ 反詐逆向工程：機房話術模擬器</h1>
+    <p>親身體驗 8 種詐騙腳本與心理操弄｜看穿套路，現實免疫（165 公益反詐教育專案）</p>
+  </div>
+  <div class="stats-bar">
+    <div class="stat-box">
+      <div class="stat-label">已拆解話術劇本</div>
+      <div class="stat-val safe" id="progressText">0 / 8</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-label">模擬機房帳面金額</div>
+      <div class="stat-val" id="moneyText">NT$ 0</div>
+    </div>
+  </div>
+</div>
+
+<div class="main-container">
+  <!-- 左側目標名單 -->
+  <div class="npc-list-panel">
+    <div class="panel-title">📋 機房資料庫：選擇目標對象</div>
+    <div id="npcList"></div>
+  </div>
+
+  <!-- 右側操作終端 -->
+  <div class="terminal-panel">
+    <div>
+      <div class="target-dossier" id="dossierBox">
+        <div class="dossier-text">
+          <h3 id="targetName">載入中...</h3>
+          <p id="targetDesc">請從左側選擇一位目標對象，查看其個資弱點與詐騙腳本。</p>
+        </div>
+        <div class="weakness-tag" id="targetWeakness">心理弱點：--</div>
+      </div>
+      <div class="chat-box" id="chatBox"></div>
+    </div>
+    <div class="choices-area" id="choicesArea"></div>
+  </div>
+</div>
+
+<!-- 165 防詐解剖彈窗 -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal-card" id="modalCard">
+    <div class="modal-header" id="modalTitle">🔍 165 反詐手法解剖報告</div>
+    <div class="modal-body" id="modalContent"></div>
+    <button class="next-btn" onclick="closeModal()">我已看穿此套路，繼續下一位目標 ➔</button>
+  </div>
+</div>
+
+<script>
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBeep(freq = 520, type = 'sine', duration = 0.08) {
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+  } catch(e) {}
+}
+
+const npcs = [
+  {
+    id: 0, avatar: "👴", name: "張爺爺 (72歲・退休教師)", role: "獨居長輩｜存有退休金 180 萬",
+    weakness: "畏懼公權力、擔心連累子女", money: 1800000,
+    steps: [
+      {
+        npcLine: "喂？請問哪位？我平時很少接陌生電話……",
+        choices: [
+          { tactic: "權威恐嚇", text: "張先生你好，這裡是台北地檢署！你的健保卡遭人冒用涉及洗錢案，下午就要拘提你！", next: 1 },
+          { tactic: "直接推銷", text: "阿伯你好，我們這裡有高利息定存專案要不要參考看看？", fail: "張爺爺警覺性很高，直接掛斷了推銷電話。" }
+        ]
+      },
+      {
+        npcLine: "啊？！洗錢案？！我一輩子奉公守法，怎麼會這樣？我要不要趕快告訴我兒子？",
+        choices: [
+          { tactic: "孤立切斷求援", text: "偵查不公開！如果你告訴家人或行員，他們會被列為共犯一起抓！現在立刻把存款領出來交給法院監管！", win: true },
+          { tactic: "放任求證", text: "好啊，那你先打電話問問你兒子或警察局確認一下。", fail: "張爺爺打給兒子並撥打 165 查證，立刻識破了假檢警騙局！" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【假檢警監管帳戶】手法",
+      analysis: "詐騙集團利用長輩敬畏公權力的心理，先製造「涉案拘提」的極度恐慌，再以「偵查不公開、告訴家人會變共犯」切斷受害者的外部求證管道。",
+      tip: "🛡️ 現實破解口訣：檢察官、警察絕對不會在電話中要求「監管帳戶」或「面交現金」！聽到『偵查不公開、不准告訴家人』100% 是詐騙，立刻掛斷撥打 165。"
+    }
+  },
+  {
+    id: 1, avatar: "👩‍💼", name: "林小姐 (24歲・社會新鮮人)", role: "待業中｜想找在家兼職賺外快",
+    weakness: "求職焦慮、沉沒成本心理", money: 250000,
+    steps: [
+      {
+        npcLine: "你好，我在 IG 看到你們徵『家庭文字打字員 / 網拍按讚小幫手』，真的免經驗日領嗎？",
+        choices: [
+          { tactic: "小額甜頭誘餌", text: "沒錯！只要幫指定商家按讚截圖，一單現領 150 元！先匯給你第一筆薪水試試看！", next: 1 },
+          { tactic: "直接要錢", text: "對，但你要先繳 5 萬元保證金才能開始工作。", fail: "林小姐覺得還沒賺錢就要先繳 5 萬太奇怪，直接封鎖了你。" }
+        ]
+      },
+      {
+        npcLine: "哇，真的收到 150 元了！那接下來還有更高薪的任務嗎？我想多賺一點！",
+        choices: [
+          { tactic: "墊付本金陷阱", text: "現在開放『VIP 數據刷單任務』，只要先墊付 5 萬元搶購商品，系統立刻連本帶利退還 6 萬 5！不完成會被告違約喔！", win: true },
+          { tactic: "繼續給小錢", text: "那就繼續每天按讚賺 150 元吧。", fail: "只給小甜頭不收網，機房老闆罵你沒業績！" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【假求職・刷單墊付】手法",
+      analysis: "這是目前台灣年輕人最常受騙的類型！先用「幾百元小額出金」建立信任，再誘導進入假購物平台要求「先墊付本金」，一旦匯款就會以「操作錯誤、帳戶凍結」要求不斷加碼。",
+      tip: "🛡️ 現實破解口訣：凡是工作前需要先「自己掏錢墊付、儲值搶單、繳交保證金」的兼職，全都是詐騙！"
+    }
+  },
+  {
+    id: 2, avatar: "👨‍💻", name: "陳先生 (38歲・竹科工程師)", role: "高收入｜先前買股票套牢虧損",
+    weakness: "急於回本、迷信內部消息", money: 3200000,
+    steps: [
+      {
+        npcLine: "你們這個『主力大戶內部飆股群組』真的每天都能抓到漲停板？",
+        choices: [
+          { tactic: "群演造神＋假 App", text: "群裡 80 位學員每天都在貼對帳單感謝老師！下載我們專屬的『機構VIP交易App』，帶你把之前虧的雙倍賺回來！", next: 1 },
+          { tactic: "承認風險", text: "投資有賺有賠，我們也不能保證一定會漲喔。", fail: "陳先生覺得跟一般券商沒兩樣，退出了群組。" }
+        ]
+      },
+      {
+        npcLine: "我在你們的 App 裡已經帳面獲利 150 萬了！但我現在按『提領出金』怎麼顯示要繳 20% 稅金與保證金？",
+        choices: [
+          { tactic: "出金卡關二次收割", text: "因為走的是大戶VIP通道，必須先匯款 60 萬解鎖資金池，不然帳戶會被金管會永久凍結！", win: true },
+          { tactic: "允許出金", text: "好的，馬上把 150 萬匯到你的銀行帳戶。", fail: "假 App 裡的數字都是後台改出來的，根本沒有真錢可出！" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【假投資群組・假交易平台】手法",
+      analysis: "群組裡除了受害者，其他 79 個帳號全都是詐騙集團的「暗樁戲精」。受害者在假 App 看到的驚人獲利只是後台隨手修改的數字，等要領錢時再以「繳稅、解凍金」剝第二層皮。",
+      tip: "🛡️ 現實破解口訣：不要點擊陌生連結下載非官方商店的投資 App！真正合法券商絕不會要求「先匯款繳稅才能出金」。"
+    }
+  },
+  {
+    id: 3, avatar: "🧔", name: "阿凱 (21歲・大學生)", role: "常網購｜昨晚剛在拍賣網站買球鞋",
+    weakness: "怕被重複扣款、深夜警覺低", money: 65000,
+    steps: [
+      {
+        npcLine: "喂？都晚上十點了，你們真的是我昨天買球鞋那間賣場的客服嗎？",
+        choices: [
+          { tactic: "精準個資取信", text: "是的！因為新進員工操作失誤，把你的訂單誤設成『12期高級批發商』，今晚 12 點會自動扣款 3 萬元！", next: 1 },
+          { tactic: "模糊恐嚇", text: "你有一筆訂單出問題了，快點去提款機操作！", fail: "阿凱覺得連買什麼都講不出來一定是詐騙，直接掛斷。" }
+        ]
+      },
+      {
+        npcLine: "蛤！我戶頭根本沒那麼多錢，怎麼辦？可以幫我取消嗎？",
+        choices: [
+          { tactic: "誘導操作 ATM / 網銀", text: "我們已幫你轉接銀行專員，你現在立刻打開網銀轉帳功能，輸入這組『取消認證代碼（其實是詐騙人頭帳號）』就能解除！", win: true },
+          { tactic: "叫他明天處理", text: "那你明天早上再打電話給銀行客服處理就好。", fail: "隔天銀行行員直接告訴阿凱根本沒有所謂的批發商扣款。" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【解除分期付款】手法",
+      analysis: "詐騙集團透過駭客竊取電商訂單個資，精準說出購買品項與時間讓人卸下心防，再利用「半夜12點自動扣款」製造時間壓力，騙受害者把「轉帳帳號」當成「解除代碼」輸入。",
+      tip: "🛡️ 現實破解口訣：ATM 與網路銀行只有『把錢轉出去』的功能，絕對沒有『解除分期付款』或『身分認證』的功能！"
+    }
+  },
+  {
+    id: 4, avatar: "👩", name: "蘇小姐 (42歲・百貨櫃姐)", role: "生活單純｜渴望真摯感情陪伴",
+    weakness: "情感依賴、對未來婚姻憧憬", money: 950000,
+    steps: [
+      {
+        npcLine: "David，我們在交友軟體聊了兩個月，你每天早安晚安還寫詩給我，我真的好感動……",
+        choices: [
+          { tactic: "溫情攻勢＋未來藍圖", text: "親愛的，我這輩子只想跟妳在台灣定居買房。但我現在在國外鑽油平台當工程師，老闆扣住我的薪水不讓我買機票見妳……", next: 1 },
+          { tactic: "冷漠要錢", text: "別廢話了，先匯 50 萬給我花花。", fail: "蘇小姐瞬間清醒，覺得遇到感情騙子並檢舉了帳號。" }
+        ]
+      },
+      {
+        npcLine: "天啊好心疼！機票跟違約金要多少？我可以先幫你出嗎？",
+        choices: [
+          { tactic: "包裝成共同未來", text: "只要先幫我代墊 50 萬海關保證金，我下週立刻飛回台灣跟妳結婚，到時候把我的千萬退休金全交給妳管！", win: true },
+          { tactic: "拒絕好意", text: "不用了，我自己慢慢存錢就好。", fail: "放長線卻不收網，機房主管扣了你的績效獎金。" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【跨國網戀殺豬盤】手法",
+      analysis: "詐騙集團利用盜來的帥哥/美女照片，花數週甚至數月每日噓寒問暖「養豬」，等受害者產生強烈情感依賴後，再編造「戰地醫生、鑽油工程師、海關扣押包裹」等理由要求匯款。",
+      tip: "🛡️ 現實破解口訣：從未在現實見過面、一談到未來就叫你「代墊保證金、買點數或投資虛擬幣」的網路戀人，一律是殺豬盤！"
+    }
+  },
+  {
+    id: 5, avatar: "🧑‍🍳", name: "王老闆 (48歲・小吃店店主)", role: "資金周轉｜急需 30 萬支付店租貨款",
+    weakness: "銀行信用小白、急用錢病急亂投醫", money: 120000,
+    steps: [
+      {
+        npcLine: "你們簡訊說『免照會、免保人、10分鐘快速核貸 50 萬』是真的嗎？我銀行貸不過……",
+        choices: [
+          { tactic: "零門檻承諾＋假合約", text: "絕對沒問題！你的 50 萬額度已經核准了！但因為你信用評分不足，需要先匯 8 萬元『財力美化流水金』進指定帳戶才能撥款！", next: 1 },
+          { tactic: "正常審核", text: "我們需要看你近半年的報稅紀錄與財力證明喔。", fail: "王老闆知道自己條件不夠，默默掛掉了電話。" }
+        ]
+      },
+      {
+        npcLine: "借錢還要先匯 8 萬給你們？這不會有問題吧？",
+        choices: [
+          { tactic: "假金管會公文恐嚇", text: "你看這份電子合約章！現在系統已經啟動撥款，如果不補齊流水金，系統會判定你惡意詐貸並通報聯徵黑名單！", win: true },
+          { tactic: "承認沒合約", text: "沒有合約啦，你相信我就對了。", fail: "王老闆覺得太不靠譜，決定去問正規銀行。" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【假貸款・先匯手續費】手法",
+      analysis: "專門鎖定急需用錢、無法向正常銀行申貸的民眾，先假裝「已核准高額度」，再以「美化帳戶流水、代辦費、保證金」要求受害者先把僅有的救命錢匯出去。",
+      tip: "🛡️ 現實破解口訣：正規銀行與合法融資公司『絕對不會』在撥款前要求你先匯款或寄出提款卡存摺！"
+    }
+  },
+  {
+    id: 6, avatar: "👧", name: "小茜 (19歲・大一新生)", role: "狂熱追星族｜沒搶到韓團演唱會門票",
+    weakness: "怕錯過偶像、社群私訊交易無保障", money: 32000,
+    steps: [
+      {
+        npcLine: "請問你 threads 上發文說有原價讓票 VIP 搖滾區兩張，是真的嗎？！我可以馬上匯款！",
+        choices: [
+          { tactic: "假實名制＋假賣貨便", text: "真的！我臨時有事不能去，原價讓給真愛粉！但為了防止黃牛，請點這個『7-11 賣貨便認證連結』填寫銀行卡號驗證身分！", next: 1 },
+          { tactic: "約面交", text: "好啊，我們約台北車站大廳一手交錢一手交票。", fail: "真面交就騙不到錢了！機房規則是絕對不碰面。" }
+        ]
+      },
+      {
+        npcLine: "我點進連結輸入資料了，但網頁顯示『未開通金流服務，請加官方LINE客服』耶？",
+        choices: [
+          { tactic: "假客服二次釣魚", text: "那是平台規定！趕快加那個『賣貨便線上專員』，照他說的輸入網銀驗證碼就能完成認證搶票了！", win: true },
+          { tactic: "提醒有詐", text: "那個連結怪怪的，你先不要操作好了。", fail: "小茜感謝你的提醒，逃過一劫。" }
+        ]
+      }
+    ],
+    report: {
+      title: "🔍 拆解【假演唱會讓票・假賣貨便驗證】手法",
+      analysis: "近期在社群平台極度猖獗！詐騙集團假裝賣家或買家，傳送高度仿冒的「賣貨便 / 宅配通」釣魚網頁，誘導受害者輸入金融卡號與簡訊 OTP 驗證碼，瞬間盜刷盜轉。",
+      tip: "🛡️ 現實破解口訣：任何網拍平台都『不會』要求買賣雙方透過 LINE 客服進行『金流認證或簽署保障協議』，看到 QR Code 掃碼驗證立刻關閉！"
+    }
+  },
+  {
+    id: 7, avatar: "🦇", name: "？？？ (高譚市神秘億萬富豪)", role: "隱藏目標｜身價千億、內心藏有雨夜遺憾",
+    weakness: "極度渴望回到過去救回父母", money: 999999999, isBoss: true,
+    steps: [
+      {
+        npcLine: "（加密衛星通訊接通，傳來低沉沙啞的男聲）：你們發簡訊說……掌握了能逆轉時間的技術？",
+        choices: [
+          { tactic: "量子時光機話術", text: "尊貴的先生！我們是秘密量子實驗室，只要投資 500 萬美金並輸入您的『黑色無限卡卡號與安全碼』做時空座標綁定，今晚就能送您回到那個雨夜！", next: 1 },
+          { tactic: "一般賣藥", text: "先生你好，我們這裡有賣健康食品要不要參考？", fail: "通訊瞬間中斷，對方根本沒興趣。" }
+        ]
+      },
+      {
+        npcLine: "……好。我已經把一組 16 位數的卡片代碼發送到你們的機房主機了。現在就啟動吧。",
+        choices: [
+          { tactic: "貪婪收網按下執行", text: "哈哈哈哈！堂堂世界首富也這麼好騙！全機房聽令，立刻點擊這組卡號把他的戶頭全部轉空！！", bossReverse: true },
+          { tactic: "突然良心發現", text: "算了，我覺得騙英雄太危險，還是把電腦關掉去自首吧。", fail: "你逃過了一頓毒打，直接去警局自首了。" }
+        ]
+      }
+    ],
+    report: {
+      title: "🚨 【奈何詐騙・反殺結局】你踢到鐵板了！",
+      analysis: "你點擊卡號的瞬間，全機房螢幕爆出刺眼紅光——那根本不是信用卡號，而是暗夜首富寫入的『衛星反向追蹤木馬』！下一秒天花板玻璃炸裂，黑色披風從天而降，把整個詐騙集團全部倒吊在天花板上，並直接幫你們撥通了 165 警政專線！",
+      tip: "🛡️ 終極防詐宣言：無論詐騙集團把謊言包裝得多高科技（AI 換臉、量子時光機、穩賺不賠），只要叫你交出『信用卡號、網銀密碼與匯款』，全都是詐騙！一聽、二掛、三查證，永遠打 165！"
+    }
+  }
+];
+
+let currentNpc = null;
+let currentStep = 0;
+let solvedSet = new Set();
+let totalMoney = 0;
+
+function renderNpcList() {
+  const list = document.getElementById('npcList');
+  list.innerHTML = '';
+  npcs.forEach(npc => {
+    const isDone = solvedSet.has(npc.id);
+    const card = document.createElement('div');
+    card.className = `npc-card ${currentNpc && currentNpc.id === npc.id ? 'active' : ''} ${npc.isBoss ? 'boss' : ''}`;
+    card.onclick = () => selectNpc(npc.id);
+    card.innerHTML = `
+      <div class="npc-avatar">${npc.avatar}</div>
+      <div class="npc-info">
+        <h4>${npc.name}</h4>
+        <p>${npc.role}</p>
+      </div>
+      ${isDone ? '<span class="badge done">已拆解</span>' : (npc.isBoss ? '<span class="badge boss-tag">隱藏魔王</span>' : '')}
+    `;
+    list.appendChild(card);
+  });
+}
+
+function selectNpc(id) {
+  playBeep(620, 'sine', 0.06);
+  currentNpc = npcs.find(n => n.id === id);
+  currentStep = 0;
+  document.getElementById('targetName').innerText = `${currentNpc.avatar} ${currentNpc.name}`;
+  document.getElementById('targetDesc').innerText = currentNpc.role;
+  document.getElementById('targetWeakness').innerText = `心理弱點：${currentNpc.weakness}`;
+  
+  const chatBox = document.getElementById('chatBox');
+  chatBox.innerHTML = `<div class="msg system">📡 已建立加密連線，正在接通目標對象【${currentNpc.name}】...</div>`;
+  renderNpcList();
+  renderStep();
+}
+
+function renderStep() {
+  const stepData = currentNpc.steps[currentStep];
+  const chatBox = document.getElementById('chatBox');
+  const choicesArea = document.getElementById('choicesArea');
+
+  const npcMsg = document.createElement('div');
+  npcMsg.className = 'msg npc';
+  npcMsg.innerText = stepData.npcLine;
+  chatBox.appendChild(npcMsg);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  choicesArea.innerHTML = '';
+  stepData.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="tactic">${ch.tactic}</span> ${ch.text}`;
+    btn.onclick = () => handleChoice(ch);
+    choicesArea.appendChild(btn);
+  });
+}
+
+function handleChoice(ch) {
+  const chatBox = document.getElementById('chatBox');
+  const choicesArea = document.getElementById('choicesArea');
+
+  const myMsg = document.createElement('div');
+  myMsg.className = 'msg scammer';
+  myMsg.innerText = ch.text;
+  chatBox.appendChild(myMsg);
+  chatBox.scrollTop = chatBox.scrollHeight;
+
+  if (ch.fail) {
+    playBeep(220, 'sawtooth', 0.25);
+    const sysMsg = document.createElement('div');
+    sysMsg.className = 'msg system';
+    sysMsg.innerText = `❌ 話術失敗：${ch.fail}（點擊下方重新嘗試此目標）`;
+    chatBox.appendChild(sysMsg);
+    choicesArea.innerHTML = `<button class="choice-btn" onclick="selectNpc(${currentNpc.id})">🔄 重新模擬此目標腳本</button>`;
+    return;
+  }
+
+  if (ch.bossReverse) {
+    playBeep(150, 'sawtooth', 0.5);
+    const alertMsg = document.createElement('div');
+    alertMsg.className = 'msg alert-red';
+    alertMsg.innerText = "🚨 警告！偵測到反向衛星追蹤木馬！機房座標已鎖定！天花板玻璃碎裂中——！！";
+    chatBox.appendChild(alertMsg);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    choicesArea.innerHTML = '';
+    solvedSet.add(currentNpc.id);
+    updateStats();
+    setTimeout(() => showReport(true), 900);
+    return;
+  }
+
+  if (ch.win) {
+    playBeep(880, 'triangle', 0.2);
+    const sysMsg = document.createElement('div');
+    sysMsg.className = 'msg system';
+    sysMsg.innerText = `⚠️ 模擬結果：目標已落入心理陷阱（模擬帳面金額 +NT$ ${currentNpc.money.toLocaleString()}）。正在生成 165 反詐解剖報告...`;
+    chatBox.appendChild(sysMsg);
+    chatBox.scrollTop = chatBox.scrollHeight;
+    choicesArea.innerHTML = '';
+    if (!solvedSet.has(currentNpc.id)) {
+      solvedSet.add(currentNpc.id);
+      totalMoney += currentNpc.money;
+      updateStats();
+    }
+    setTimeout(() => showReport(false), 700);
+    return;
+  }
+
+  playBeep(540, 'sine', 0.08);
+  currentStep = ch.next;
+  setTimeout(renderStep, 400);
+}
+
+function updateStats() {
+  document.getElementById('progressText').innerText = `${solvedSet.size} / ${npcs.length}`;
+  document.getElementById('moneyText').innerText = `NT$ ${totalMoney.toLocaleString()}`;
+  renderNpcList();
+}
+
+function showReport(isBoss) {
+  const modal = document.getElementById('modalOverlay');
+  const card = document.getElementById('modalCard');
+  card.className = isBoss ? 'modal-card boss-modal' : 'modal-card';
+  document.getElementById('modalTitle').innerText = currentNpc.report.title;
+  document.getElementById('modalContent').innerHTML = `
+    <p>${currentNpc.report.analysis}</p>
+    <div class="modal-tip">${currentNpc.report.tip}</div>
+  `;
+  modal.style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').style.display = 'none';
+  const nextUnsolved = npcs.find(n => !solvedSet.has(n.id));
+  if (nextUnsolved) {
+    selectNpc(nextUnsolved.id);
+  } else {
+    document.getElementById('choicesArea').innerHTML = `
+      <div class="msg system">🎉 恭喜！你已完整拆解全部 8 種詐騙集團話術與心理陷阱，獲得「165 終極防詐免疫認證」！</div>
+    `;
+  }
+}
+
+selectNpc(0);
+</script>
+</body>
+</html>
